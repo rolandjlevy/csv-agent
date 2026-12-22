@@ -3,11 +3,12 @@
 ## Architecture (read in this order)
 
 0. `lib/accounts.js` — chart-of-accounts, 26 entries, four `pnl_section` values: `income`, `cost_of_sales`, `overheads`, `exclude`. No imports — kept standalone to avoid a circular dependency with `csv-adapt.js` and `tools.js`.
-1. `lib/csv-adapt.js` — ingestion stage (runs *before* the loop). LLM decides the column mapping (`detectProfile`) and classifies merchants into COA categories (`classifyMerchants`); plain JS transforms every row. `looksCanonical` files skip both LLM calls.
-2. `lib/agent-core.js` — **the only place the loop lives.** Do not reimplement it in `agent.js` or `route.ts`.
-3. `tools.js` — four pure functions, **no LLM calls inside them**: `read_csv`, `analyse`, `generate_pl`, `write_report`.
-4. `agent.js` — CLI entry point (thin wrapper).
-5. `src/app/api/agent/route.ts` — streams the same loop as NDJSON (thin wrapper).
+1. `lib/decode-csv.js` — byte-level entry point: UTF-8-with-Windows-1252-fallback decoding, BOM strip, and line-ending normalisation (handles bare `\r` as well as `\r\n` and `\n`). Mirrored as `src/lib/decode-csv.ts` for the browser upload path. Anything that reads raw CSV bytes (CLI `prepareCsv`, web `decodeCsvFile`, stress-test harness) goes through this file, so downstream parsing sees UTF-8 with `\n` separators regardless of what the bank's export actually was.
+2. `lib/csv-adapt.js` — ingestion stage (runs *before* the loop). LLM decides the column mapping (`detectProfile`) and classifies merchants into COA categories (`classifyMerchants`); plain JS transforms every row. `looksCanonical` files skip both LLM calls. All three public entry points call `normaliseLineEndings` defensively so a raw `\r`-only string still parses even if an upstream caller skipped decoding.
+3. `lib/agent-core.js` — **the only place the loop lives.** Do not reimplement it in `agent.js` or `route.ts`.
+4. `tools.js` — four pure functions, **no LLM calls inside them**: `read_csv`, `analyse`, `generate_pl`, `write_report`.
+5. `agent.js` — CLI entry point (thin wrapper).
+6. `src/app/api/agent/route.ts` — streams the same loop as NDJSON (thin wrapper).
 
 The `exclude` bucket (`Transfer`, `Drawings`, `VAT`, `Tax & PAYE`, `Loan Principal`, `Capital Expenditure`, `Uncategorised`) must never appear on a P&L. It is the primary correctness moat.
 

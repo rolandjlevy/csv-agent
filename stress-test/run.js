@@ -13,9 +13,12 @@
 const fs = require('fs');
 const path = require('path');
 const { applyProfile } = require('../lib/csv-adapt');
+const { readCsvText } = require('../lib/decode-csv');
 
 const FIX = path.join(__dirname, 'fixtures');
-const read = (f) => fs.readFileSync(path.join(FIX, f), 'utf8');
+// Read bytes and decode through readCsvText so fixtures with Windows-1252
+// encoding or \r-only line endings parse correctly without special casing.
+const read = (f) => readCsvText(fs.readFileSync(path.join(FIX, f)));
 
 // Each case: the profile a correct detectProfile SHOULD emit, plus the canonical
 // rows we expect out. amount is the signed GBP figure; date is dd/mm/yyyy.
@@ -107,6 +110,38 @@ const CASES = [
       { date: '01/05/2026', amount: 3200.00 },
       { date: '02/05/2026', amount: -54.32 },
       { date: '03/05/2026', amount: -1234.56 },
+    ],
+  },
+  {
+    // Regression test for the statementsorter.co.uk "0 rows parsed" bug:
+    // some Santander Edge Up CSV exports use classic Mac \r line endings
+    // (no \n at all) and are Windows-1252 encoded (£ as byte 0xA3). Before
+    // the fix, split(/\r?\n/) returned ONE giant line and the parser
+    // emitted zero rows. Now readCsvText normalises both on the way in.
+    name: 'Santander Edge Up — \\r-only line endings + Windows-1252 £',
+    file: 'santander_cr_line_endings.csv',
+    bank: 'Santander',
+    profile: {
+      headerRowIndex: 0, dateColumn: 'Date', dateFormat: 'DD/MM/YYYY',
+      descriptionColumn: 'Description', amountConvention: 'split',
+      moneyInColumn: 'Money in', moneyOutColumn: 'Money Out',
+    },
+    expect: [
+      { date: '22/12/2026', amount: 2500.00 },
+      { date: '20/12/2026', amount: -357.07 },
+      { date: '18/12/2026', amount: -800.00 },
+      { date: '15/12/2026', amount: -99.49 },
+      { date: '12/12/2026', amount: 500.00 },
+      { date: '10/12/2026', amount: -101.71 },
+      { date: '08/12/2026', amount: 45.80 },
+      { date: '05/12/2026', amount: -54.32 },
+      { date: '03/12/2026', amount: -86.40 },
+      { date: '01/12/2026', amount: 1250.00 },
+      { date: '28/11/2026', amount: -125.00 },
+      { date: '25/11/2026', amount: -8.75 },
+      { date: '22/11/2026', amount: 889.32 },
+      { date: '20/11/2026', amount: -50.00 },
+      { date: '18/11/2026', amount: 12.91 },
     ],
   },
 ];

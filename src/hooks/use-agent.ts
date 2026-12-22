@@ -19,6 +19,7 @@ import {
   setMerchantOverride,
   type SavedProfile,
 } from "@/lib/saved-profiles";
+import { decodeCsvFile } from "@/lib/decode-csv";
 
 const MAX_FILE_SIZE = 3.5 * 1024 * 1024; // keep below the host's 4.5MB request limit
 // The CSV travels inside a JSON body, where quotes and line breaks are escaped
@@ -188,7 +189,13 @@ export function useAgent() {
 
       setStatus("uploading");
       try {
-        const text = await file.text();
+        // Previously used file.text(), which always decodes as UTF-8 and
+        // doesn't normalise line endings. That silently returned zero rows
+        // for real-world Santander Edge Up exports (Windows-1252 + \r-only
+        // line endings). decodeCsvFile detects the encoding, strips any
+        // BOM, and normalises \r, \r\n and \n to \n. See lib/decode-csv.js
+        // for the full bug history.
+        const text = await decodeCsvFile(file);
         if (new Blob([JSON.stringify({ csvData: text })]).size > MAX_JSON_BYTES) {
           throw new Error("That file is too large to process. Try exporting a shorter date range.");
         }
