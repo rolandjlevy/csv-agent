@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 
 // Line icons (24px grid) for each suggested question. The first question is
 // the featured one: the most useful thing to ask of a fresh file.
@@ -89,6 +89,18 @@ interface QuestionPanelProps {
 
 export function QuestionPanel({ onSubmit }: QuestionPanelProps) {
   const [value, setValue] = useState('');
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Grow the textarea with its content (up to the CSS max-height, then it
+  // scrolls). Resetting to 'auto' first lets it shrink again when text is deleted.
+  useLayoutEffect(() => {
+    const el = textareaRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    // scrollHeight excludes the border, which box-sizing: border-box adds back.
+    const border = el.offsetHeight - el.clientHeight;
+    el.style.height = `${el.scrollHeight + border}px`;
+  }, [value]);
 
   const submit = (text: string) => {
     const trimmed = text.trim();
@@ -130,21 +142,31 @@ export function QuestionPanel({ onSubmit }: QuestionPanelProps) {
           e.preventDefault();
           submit(value);
         }}
-        className="flex items-center gap-2"
+        className="flex items-end gap-2"
       >
         <label htmlFor="question" className="sr-only">
           Ask a question about your data
         </label>
-        <input
+        <textarea
+          ref={textareaRef}
           id="question"
-          type="text"
+          rows={1}
           value={value}
           onChange={(e) => setValue(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Escape') setValue('');
+            if (e.key === 'Escape') {
+              setValue('');
+              return;
+            }
+            // Enter sends; Shift+Enter inserts a newline. Ignore Enter while an
+            // IME is composing so it doesn't submit half-typed text.
+            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit(value);
+            }
           }}
           placeholder="Ask anything about your data..."
-          className="min-h-[52px] min-w-0 flex-1 rounded-full border-[1.5px] border-accent/60 bg-bg-surface px-5 text-base text-text placeholder:text-text-faint focus:border-accent"
+          className="block max-h-48 min-h-[52px] min-w-0 flex-1 resize-none rounded-[26px] border-[1.5px] border-accent/60 bg-bg-surface px-5 py-3.5 text-base leading-6 text-text placeholder:text-text-faint focus:border-accent"
         />
         <button
           type="submit"
