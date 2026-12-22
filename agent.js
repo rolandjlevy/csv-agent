@@ -7,6 +7,7 @@ const readline = require('readline');
 const { parse } = require('csv-parse/sync');
 const { runAgentLoop } = require('./lib/agent-core');
 const { adaptCsv, transformAndCategorise } = require('./lib/csv-adapt');
+const { readCsvText } = require('./lib/decode-csv');
 const profileStore = require('./lib/profile-store');
 const { toXeroCsv } = require('./lib/export/xero');
 const { XERO_ACCOUNT_CODES } = require('./lib/export/xero-accounts');
@@ -50,7 +51,10 @@ function stopSpinner(interval) {
 // (if both flags are given together) the reused one, saved again under the
 // new name rather than silently ignored.
 async function prepareCsv(filePath, { profileName, saveProfileName } = {}) {
-  const raw = fs.readFileSync(path.resolve(filePath), 'utf8');
+  // Read bytes, not a pre-decoded UTF-8 string: some UK bank CSV exports
+  // (notably Santander Edge Up) are Windows-1252 with \r-only line endings,
+  // both of which readCsvText handles. See lib/decode-csv.js.
+  const raw = readCsvText(fs.readFileSync(path.resolve(filePath)));
   const onEvent = (event) => console.log(`🧭 ${event.message}`);
 
   let result;

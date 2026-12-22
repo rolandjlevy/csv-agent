@@ -41,6 +41,7 @@ const path = require('path');
 require('dotenv').config();
 
 const { adaptCsv } = require('../lib/csv-adapt');
+const { readCsvText } = require('../lib/decode-csv');
 const { generatePl } = require('../tools');
 
 const DATA_DIR = path.join(__dirname, 'real-data');
@@ -91,8 +92,10 @@ function parseCanonical(csvText) {
 
 async function runFile(filePath) {
   const name = path.basename(filePath);
-  const rawText = fs.readFileSync(filePath, 'utf8');
-  const rawLineCount = rawText.split(/\r?\n/).filter((l) => l.trim()).length;
+  // Real bank exports are often Windows-1252 and/or \r-only. Decode via
+  // readCsvText so the stress harness mirrors what the production CLI does.
+  const rawText = readCsvText(fs.readFileSync(filePath));
+  const rawLineCount = rawText.split('\n').filter((l) => l.trim()).length;
 
   console.log('\n' + '═'.repeat(78));
   console.log(name);
